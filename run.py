@@ -109,6 +109,20 @@ def main() -> None:
             f"{row.delta_auc:+.4f}"
         )
 
+    # leave-pairs-out: does any feature PAIR carry joint signal the single-
+    # feature ablation misses? (the pairwise follow-up to the table above)
+    lpo = eda.leave_pair_out(df)
+    lt = lpo["table"]
+    print(
+        f"\nLeave-pairs-out ablation (retrain baseline per dropped pair; "
+        f"full-feature ROC-AUC {lpo['full_auc']:.3f}, top 5 of {len(lt)} pairs):"
+    )
+    for i, row in enumerate(lt.head(5).itertuples(index=False), start=1):
+        print(
+            f"  {i:4d}  {row.feature_a:26s} x {row.feature_b:24s} "
+            f"auc_without={row.auc_without:.3f}  delta={row.delta_auc:+.4f}"
+        )
+
     # bootstrap-CI ablation sanity check: does dropping the least-informative
     # feature (per the ablation table) actually move the uncertainty band?
     ciab = eda.auc_bootstrap_ci_ablation_check(df, n_boot=200)
