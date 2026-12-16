@@ -595,6 +595,68 @@ def test_bootstrap_ci_ablation_check_reproducible():
     assert a["ablated"]["ci_high"] == b["ablated"]["ci_high"]
 
 
+def test_leave_pair_out_table_shape_and_full_auc_matches_baseline():
+    df = _prepared()
+    res = eda.leave_pair_out(df)
+    base = eda.train_baseline(df)
+    # same split, same model: the full-feature AUC must equal the baseline's
+    assert abs(res["full_auc"] - round(base["auc"], 4)) < 1e-9
+    table = res["table"]
+    # one row per unordered pair of distinct features: C(8,2) = 28
+    assert len(table) == len(eda.FEATURES) * (len(eda.FEATURES) - 1) // 2
+    pairs = set(
+        zip(table["feature_a"], table["feature_b"])
+    )
+    expected = {
+        (a, b) for i, a in enumerate(eda.FEATURES) for b in eda.FEATURES[i + 1 :]
+    }
+    assert pairs == expected
+    # canonical order: feature_a precedes feature_b in FEATURES on every row
+    for row in table.itertuples(index=False):
+        assert eda.FEATURES.index(row.feature_a) < eda.FEATURES.index(row.feature_b)
+    for col in ("auc_without", "delta_auc"):
+        assert table[col].notna().all()
+
+
+def test_leave_pair_out_deltas_consistent_and_sorted():
+    df = _prepared()
+    res = eda.leave_pair_out(df)
+    table = res["table"]
+    # delta must equal auc_without - full_auc up to independent 4dp rounding
+    for row in table.itertuples(index=False):
+        assert abs(row.delta_auc - round(row.auc_without - res["full_auc"], 4)) <= 2e-4
+    # sorted ascending by delta: most jointly informative pair on top
+    deltas = table["delta_auc"].tolist()
+    assert deltas == sorted(deltas)
+
+
+def test_leave_pair_out_glucose_pairs_hurt_most():
+    df = _prepared()
+    res = eda.leave_pair_out(df)
+    table = res["table"]
+    # Glucose dominates the single-feature ablation; pairs containing it must
+    # occupy the top of the pairwise table (dropping them hurts most), and at
+    # least one Glucose pair must be materially worse than any non-Glucose pair
+    glucose_pairs = table[
+        (table["feature_a"] == "Glucose") | (table["feature_b"] == "Glucose")
+    ]
+    other_pairs = table[
+        (table["feature_a"] != "Glucose") & (table["feature_b"] != "Glucose")
+    ]
+    assert len(glucose_pairs) > 0
+    assert glucose_pairs["delta_auc"].max() < other_pairs["delta_auc"].min()
+    # the worst pair must hurt materially, not be noise-level
+    assert table.iloc[0]["delta_auc"] < -0.05
+
+
+def test_leave_pair_out_reproducible():
+    df = _prepared()
+    a = eda.leave_pair_out(df)
+    b = eda.leave_pair_out(df)
+    pd.testing.assert_frame_equal(a["table"], b["table"])
+    assert a["full_auc"] == b["full_auc"]
+
+
 def test_feature_correlation_with_outcome_shape_and_order():
     df = _prepared()
     t = eda.feature_correlation_with_outcome(df)
