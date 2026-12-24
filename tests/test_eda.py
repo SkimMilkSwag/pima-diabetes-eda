@@ -96,6 +96,35 @@ def test_describe():
     assert list(d.index) == eda.FEATURES
 
 
+def test_describe_rounds_to_three_decimals():
+    df = _load()
+    d = eda.describe(df)
+    for col in ("mean", "std", "25%", "50%", "75%"):
+        for val in d[col]:
+            assert round(float(val), 3) == float(val), (
+                f"{col} value {val!r} is not rounded to 3 decimals"
+            )
+
+
+def test_describe_counts_match_missingness():
+    # describe() skips NaN, so count must equal n - missing per feature;
+    # this is the invariant that makes the missingness report and the
+    # summary table tell the same story.
+    df = _load()
+    d = eda.describe(df)
+    for feat in eda.FEATURES:
+        expected = int(df[feat].notna().sum())
+        assert int(d.loc[feat, "count"]) == expected, feat
+
+
+def test_describe_index_order_is_features_order():
+    df = _load()
+    d = eda.describe(df)
+    # index order must be FEATURES order, not sorted or insertion order —
+    # callers zip against FEATURES elsewhere and rely on this.
+    assert list(d.index) == list(eda.FEATURES)
+
+
 def test_group_distributions_shape_and_order():
     df = _load()
     dists = eda.group_distributions(df)
