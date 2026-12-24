@@ -20,10 +20,15 @@ notebook, the script, and the tests share one implementation.
 
 ```
 pima-diabetes-eda/
-├── EDA.ipynb          # interactive analysis
-├── eda.py             # the analysis functions (shared)
+├── EDA.ipynb          # interactive analysis (16 sections: data profile,
+│                      #   missingness, imputation A/B, correlations, baseline
+│                      #   model + bootstrap CI, coefficients, ablations,
+│                      #   RandomForest, threshold sweep, calibration)
+├── eda.py             # the analysis functions (shared by notebook + run.py)
 ├── run.py             # headless: print all tables to stdout
 ├── data/diabetes.csv  # bundled UCI dataset copy
+├── plots/             # figure output (boxplots, RF importances, sweep chart)
+├── scripts/refresh_nb.py  # idempotent notebook-section refresher
 └── tests/test_eda.py  # unit tests for eda.py
 ```
 
